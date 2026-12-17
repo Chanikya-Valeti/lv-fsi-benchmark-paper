@@ -222,10 +222,14 @@ inner solves is not a reference run.}
 \subsection{Meshes}\label{sec:methods:meshes}
 \paragraph{Solid} All-hexahedral O-grid meshes of the AR25 myocardium,
 levels L1--L3 (\cref{tab:meshes}), nested with ratio 2 in each direction.
-The baseline L2 has 64 cells around, 40 from apex to base and 6 through the
+Each surface is mapped to a disc with the apex at its centre; an apical
+square of $n_{\mathrm{cap}}\times n_{\mathrm{cap}}$ cells avoids a singular
+axis, a ring of $4n_{\mathrm{cap}}\times n_{\mathrm{ring}}$ cells blends from
+it to the base, and $n_{\mathrm{wall}}$ layers span the wall. The baseline
+L2 ($16\times36\times6$) has 64 cells around the base and 6 through the
 wall (\num{15360} cells; edge length 1.2--\SI{3.9}{mm}, median
 \SI{2.6}{mm}; maximum non-orthogonality \SI{58.2}{\degree}, skewness 0.53).
-\DATA{Mesh generator and its release.}
+Generator: \texttt{makeOGridMesh.py}. \DATA{Release of the generator.}
 
 \paragraph{Fluid} Tetrahedral cavity meshes generated from the solid mesh
 (\texttt{makeFluidMesh.py}). The fluid wall uses exactly the solid's
@@ -254,11 +258,11 @@ levels follow from the solid wall nodes and the tetrahedral size $h$.}
 \resizebox{\linewidth}{!}{%
 \begin{tabular}{lrrrrrr}
 \toprule
-Level & Solid divisions & Solid cells & Fluid $h$ [mm] & Fluid cells & Wall / lid faces & max non-orth.\ s / f [\si{\degree}] \\
+Level & Solid $n_{\mathrm{cap}}\times n_{\mathrm{ring}}\times n_{\mathrm{wall}}$ & Solid cells & Fluid $h$ [mm] & Fluid cells & Wall / lid faces & max non-orth.\ s / f [\si{\degree}] \\
 \midrule
-L1 & $32\times20\times3$  & \num{1920}   & 5.0$^{*}$  & -- & \num{1280} / -- & -- \\
-L2 & $64\times40\times6$  & \num{15360}  & 2.5         & \num{42452} & \num{5120} / 780 & 58.2 / 54.5 \\
-L3 & $128\times80\times12$ & \num{122880} & 1.25$^{*}$ & -- & \num{20480} / -- & -- \\
+L1 & $8\times18\times3$  & \num{1920}   & 5.0$^{*}$  & -- & \num{1280} / -- & -- \\
+L2 & $16\times36\times6$  & \num{15360}  & 2.5         & \num{42452} & \num{5120} / 780 & 58.2 / 54.5 \\
+L3 & $32\times72\times12$ & \num{122880} & 1.25$^{*}$ & -- & \num{20480} / -- & -- \\
 \bottomrule
 \end{tabular}}
 \par\smallskip\footnotesize $^{*}$ Proposed. \DATA{L1 and L3 fluid meshes and their statistics.}
