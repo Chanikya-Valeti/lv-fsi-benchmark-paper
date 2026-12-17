@@ -7,16 +7,16 @@ comparison (\cref{sec:ver:solid}), implementation checks
 
 \subsection{Solid cross-code comparison}\label{sec:ver:solid}
 Problem~S (AR25 Steps~0A, 0B, 1) with the original AR25 boundary conditions,
-on M1--M4, compared component-wise with the nine AR25 solutions at
+on L1--L3 with the solver and settings of the coupled problems
+(\cref{sec:methods:solid}), compared component-wise with the nine AR25 solutions at
 $\vect p_0$, $\vect p_1$, and with $\RED$ against the AR25 ensemble mean. The
 AR25 solutions agree to within about \SI{0.5}{mm}, a fraction of their
 element size (3--\SI{5}{mm}); this spread, and the resolution of each
 participant, bound what agreement can mean. The existing regression test of
-PR~\#571 (Step~1, M1, to \SI{0.05}{s}, checking $p_{0,x}\in[0.3,0.6]$\,mm)
-is retained and extended to peak contraction and relaxation. If the cap
-decision of \cref{sec:geometry} constrains the solid base, a solid-only
-control with the same constraint is added and reported separately; the
-modified problem is not called AR25's.
+PR~\#571 (Step~1, its coarsest mesh, to \SI{0.05}{s}, checking $p_{0,x}\in[0.3,0.6]$\,mm)
+is retained and extended to peak contraction and relaxation. The lid
+leaves the solid base untouched, so the solid problem is AR25's exactly and
+no modified-base control is needed.
 
 \subsection{Implementation checks}\label{sec:ver:impl}
 \begin{itemize}
@@ -38,8 +38,10 @@ modified problem is not called AR25's.
 \end{itemize}
 
 \subsection{Error estimation}\label{sec:ver:error}
-Meshes are indexed from fine to coarse, $h_1<h_2<h_3$, so that M4, M3, M2
-are levels 1, 2, 3 of a triplet. For a scalar quantity $\phi$ on three
+Meshes are indexed from fine to coarse, $h_1<h_2<h_3$, so that L3, L2, L1
+are levels 1, 2, 3 of the triplet, with $r_{21}=r_{32}=2$ for the solid.
+The fluid meshes are unstructured; their ratio is taken as
+$r=(N_1/N_2)^{1/3}$ from the cell counts and reported. For a scalar quantity $\phi$ on three
 levels with refinement ratios $r_{21}=h_2/h_1$, $r_{32}=h_3/h_2$, the
 procedure of \citet{Celik2008} gives the observed order $p_{\mathrm{obs}}$
 (solved iteratively when $r_{21}\ne r_{32}$), the extrapolated value
@@ -59,29 +61,37 @@ under the asymptotic-range assumption, not a bound on the error.
 
 \paragraph{Scalar QoIs}
 \begin{itemize}
-\item Problem F: $V$ at the time of peak pressure and at $t=1$\,s; peak
-  $\Delta p_{\mathrm{IVPD}}$ and its time; peak $E_k$ and its time;
-  $u_x(\vect p_0)$ and $u_x(\vect p_1)$ at $t=0.45$\,s; peak $\Gamma$;
-\item Problem C: net ejected volume at $t=1$\,s and gross outward volume;
-  peak outflow rate and its time; peak $\Delta p_{\mathrm{IVPD}}$; peak
-  $E_k$; $u_x(\vect p_0)$ and $u_x(\vect p_1)$ at $t=0.45$\,s;
-\item both: $\max|J-1|$, $\max|R_V|/V_0$.
+\item FSI-0A and FSI-1: end-systolic volume and its time; ejected volume
+  and ejection fraction; peak outflow and peak inflow through the lid and
+  their times; $u_x(\vect p_0)$, $u_x(\vect p_1)$ at end-systole
+  (\SI{0.48}{s}); peak $E_k$ and its time;
+\item FSI-0B: peak volume and its time; plateau volume (mean over
+  0.30--\SI{0.45}{s}); peak inflow and outflow and their times;
+  $u_x(\vect p_0)$, $u_x(\vect p_1)$ on the plateau and at \SI{0.24}{s}
+  (fast phase); peak $E_k$;
+\item all: peak $\Delta p_{\mathrm{IVPD}}$ and its time; peak inflow
+  circulation $\Gamma$; maximum of the coupled-minus-no-blood probe
+  difference; $\max|J-1|$; $\max|R_V|/V_0$; mean coupling iterations per
+  step.
 \end{itemize}
 
 \subsection{Spatial convergence}\label{sec:ver:mesh}
-At a fixed small $\dt$ and tight iterative tolerances (so that temporal and
-iterative errors are shown to be smaller than the differences measured):
-(i) paired refinement of solid and fluid, M1--M4; (ii) solid refined with
-the fluid held at its finest affordable level, and (iii) the converse, to
-attribute the error to each domain. Solid and fluid $h$ are reported
+All three coupled problems, and Problem~S, are run on L1, L2 and L3 with
+$\dt=\SI{1}{ms}$ and the baseline tolerances: (i) paired refinement of
+solid and fluid (the main study); then, for the QoIs whose GCI is largest,
+(ii) the solid refined with the fluid held at L2, and (iii) the converse,
+to attribute the error to each domain. Solid and fluid $h$ are reported
 separately and never collapsed into one. The interface mapping, the
-curvature representation and the fibre field change with refinement; their
-effect is noted.
+curvature representation and the fibre field change with refinement;
+their effect is noted. L1 and L2 run on the 16-core workstation; L3
+(\num{122880} solid and about \num{3e5} fluid cells) is expected to need a
+cluster node. \DATA{L1 and L3 fluid meshes, built from the solid wall nodes
+as in \cref{sec:methods:meshes}; cost per step on each level.}
 
 \subsection{Temporal convergence}\label{sec:ver:time}
 On the finest affordable mesh,
-$\dt \in \{\num{1e-3},\num{5e-4},\num{2.5e-4},\num{1.25e-4},\num{6.25e-5}\}$\,s
-\TODO{adjust from pilot cost}, with $\epsilon_{\mathrm{FSI}}$ and the inner
+$\dt \in \{\num{1e-3},\num{5e-4},\num{2.5e-4}\}$\,s on L2 for all three
+problems (an L2 run at \SI{1}{ms} costs 4.4--\SI{9.6}{h} on 16 cores), with $\epsilon_{\mathrm{FSI}}$ and the inner
 tolerances tightened so that they do not contaminate the temporal error;
 maximum Courant number reported. The observed temporal order is measured
 and compared with the formal orders of the components (BDF2 for the solid
@@ -94,44 +104,37 @@ spatially discrete problem; it does not establish resolution independence.
 \subsection{Sensitivity to numerical settings and robustness}\label{sec:ver:robust}
 Starting from the baseline (\cref{tab:settings}) and a tightly converged
 reference (finest mesh and $\dt$, tightest tolerances), one setting is
-varied at a time on M2, and the most influential on M3. A run is a success
+varied at a time on L2, and the most influential on L3. A run is a success
 only if it completes, every time step meets the coupling criterion, every
 inner solve converges, $|R_V|/V_0$ and the mesh-quality limits are
 satisfied. For each run: success, deviation of the QoIs from the converged
 reference (not from the baseline), FSI iterations per step and wall-clock
 time.
 \begin{enumerate}
-\item \textbf{Solid incompressibility}: mixed $\uu$--$p$ vs.\ pure
-  displacement with penalty $\kappa$; $\max|J-1|$.
-\item \textbf{Solid momentum stabilisation}: $c_{\uu}\in\{1,10,100,1000\}$
-  \TODO{range}; the trade-off between checkerboarding and artificial
-  stiffening, and its dependence on $h$ (the term should vanish as
-  $h\to0$).
-\item \textbf{Solid pressure stabilisation}: $c_p\in\{0.1,1,10\}$, with
-  $c_p^{\mathrm J}$ reported separately if it affects convergence only.
+\item \textbf{Lid condition}: $\beta\in\{0.5,1\}$; absolute vs.\ lid-relative
+  $u_n$ in \cref{eq:lid}.
+\item \textbf{Solid residual}: high-order $p=1$ vs.\ the standard
+  second-order residual; $\alpha$ scale factor.
 \item \textbf{Fluid time scheme}: Euler vs.\ backward.
-\item \textbf{Fluid convection}: upwind, linearUpwind, linear.
+\item \textbf{Fluid convection}: upwind vs.\ linearUpwind on the
+  short-split mesh.
 \item \textbf{Mesh motion}: diffusivity; minimum cell quality at peak
   deformation.
-\item \textbf{Interface condition}: Dirichlet--Neumann with and without
-  the Robin-type pressure condition; residual normalisation floors over two
-  orders of magnitude (expected to change the admissible residual, not the
-  converged solution).
-\item \textbf{Acceleration}: fixed $\omega\in\{0.3,0.5,1\}$, Aitken, IQN-ILS
-  (with and without reuse of past time steps).
-\item \textbf{Coupling tolerance}: $\epsilon_{\mathrm{FSI}}\in\{10^{-3},10^{-4},10^{-5},10^{-6}\}$;
-  the loosest value whose QoIs agree with the tightest within the
-  discretisation uncertainty is recommended.
+\item \textbf{Acceleration}: IQN-ILS with reuse 0 and 3; Aitken.
+\item \textbf{Coupling tolerance and measure}: $\epsilon_{\mathrm{FSI}}\in\{10^{-4},10^{-5},10^{-6}\}$,
+  and both residual measures required (\cref{eq:residual}); the loosest
+  setting whose QoIs agree with the tightest within the discretisation
+  uncertainty is recommended.
 \end{enumerate}
 One-factor-at-a-time screening does not reveal interactions; a small
-targeted interaction study is added for stabilisation~$\times$~mesh,
-acceleration~$\times$~$\dt$, and normalisation floor~$\times$~tolerance. The
+targeted interaction study is added for convection~$\times$~mesh and
+acceleration~$\times$~$\dt$. The
 outcome is a robustness map (\cref{tab:robust}) and a recommended
 configuration.
 
 \subsection{Conservation and consistency checks}\label{sec:ver:cons}
 \begin{itemize}
-\item mass: $R_V(t)$ of \cref{sec:qoi} for F-p, C-p and F-Q (impermeable
+\item mass: $R_V(t)$ of \cref{sec:qoi} for FSI-0A, FSI-0B and FSI-1 (impermeable
   moving walls assumed; any interface leakage
   $\int_{\Gfsi}(\vv-\ww)\cdot\nn\,\mathrm da$ reported);
 \item fluid energy, with every boundary $\partial\Of$ included:
@@ -147,28 +150,28 @@ configuration.
 \item interface consistency: velocity and traction jumps across $\Gfsi$ at
   convergence;
 \item volume consistency: $V$ from the fluid mesh vs.\ from the closed
-  solid-side surface.
+  solid-side surface;
+\item the lid relation \cref{eq:lid} on inflow faces and $p=p_0$ on
+  outflow faces, at the written times.
 \end{itemize}
 
 \subsection{Staged run plan}\label{sec:ver:plan}
 \begin{enumerate}
-\item Specification gate: geometry, cap, ports, loads, pressure units,
-  software provenance; machine-readable parameter file released.
-\item Problem~S on M1--M4 with the original AR25 conditions; modified-base
-  control if needed.
+\item \emph{Done.} Specification: whole-lid fluid domain with
+  \cref{eq:lid}; problems FSI-0A, FSI-0B, FSI-1; physiological fluid
+  properties.
+\item \emph{Done on L2.} Problem~S, Steps 0A, 0B, 1 with the displacement
+  formulation and high-order residual.
+\item \emph{Done on L2.} The three coupled problems at $\dt=\SI{1}{ms}$, run
+  to \SI{1}{s} with every coupling step converged
+  (\cref{sec:results:prelim}).
+\item \emph{Next.} Spatial convergence on L1--L3 for Problem~S and the three
+  coupled problems (\cref{sec:ver:mesh}).
+\item Temporal convergence on L2 (\cref{sec:ver:time}).
+\item Iterative convergence and the residual measure
+  (\cref{eq:residual}).
 \item Implementation checks of \cref{sec:ver:impl}.
-\item Pilot F-p and C-p on M2: reversals, $R_V$, mesh validity, pressure
-  scales, solver convergence, cost per step.
-\item Iterative convergence: tighten fluid, solid and interface criteria
-  until the QoIs stop changing relative to the targeted discretisation
-  differences.
-\item Resolution studies (\cref{sec:ver:mesh,sec:ver:time}).
-\item Targeted sensitivity (\cref{sec:ver:robust}).
-\item Extensions: F-Q once its volume compatibility and convergence are
-  shown; C-R only if fully specified.
+\item Targeted sensitivity (\cref{sec:ver:robust}), starting with $\beta$ and
+  the convection scheme.
 \end{enumerate}
-At $\dt=\SI{5e-5}{s}$ a one-second run is \num{20000} steps; with 30
-coupling iterations per step this is $6\times10^{5}$ coupled iterations
-before inner solves, so the campaign is sized from the pilot cost
-measurements, with hardware, MPI ranks, memory, output overhead and timing
-variability reported.
+A resistance or Windkessel lid (\cref{sec:steps}) is outside this plan.

@@ -2,23 +2,41 @@
 
 \subsection{What the benchmark tests}
 Problem~S compares the anisotropic, active, nearly incompressible solid
-with nine independent numerical solutions. Problems~F and~C add the fluid
-while each keeps a solid-only reference problem with the same waveform.
-Problem~F exposes the coupling to the added-mass effect under passive
-loading and produces the filling vortex; Problem~C drives the fluid out by
-fibre-driven contraction, with wall thickening and twist that challenge the
-mesh motion. The coupled problems are verified by their own convergence and
-conservation evidence; the coupled-minus-solid-only difference is a
-comparison of two loading models and is reported as such.
+with nine independent numerical solutions. The three coupled problems add
+the fluid while each keeps a no-blood reference problem with the same
+waveforms. FSI-0B exposes the coupling to the added-mass effect under a
+steep passive load and drives the fastest inflow; FSI-0A and FSI-1 drive
+the blood out by fibre-driven contraction, with large base motion that
+challenges the mesh motion, and then refill through the same lid. The
+coupled problems are verified by their own convergence and conservation
+evidence; the coupled-minus-no-blood difference is a comparison of two
+loading models and is reported as such.
 
-\subsection{Pressure-driven vs.\ flow-driven ports}\label{sec:disc:dilemma}
-\TODO{From the runs: in F-p and C-p the cavity volume is an output; in F-Q
-it is imposed and the cavity pressure is determined by the solid alone,
-so that standard Dirichlet--Neumann iterations face a compatibility
-problem \citep{Kuttler2006}. Report how the Robin-type interface condition
-behaves here and the cost in coupling iterations. Monolithic formulations
-also need compatible constraints and suitable solvers; the difficulty is
-not specific to partitioning, only more visible in it.}
+\subsection{The open lid and its inflow condition}\label{sec:disc:lid}
+Every problem here has inflow through the lid at some point: refilling in
+FSI-0A and FSI-1, and the whole loading phase in FSI-0B. With a static
+pressure at the lid, all our pilot runs failed during inflow at the corner
+where the lid meets the wall, independently of the time step and the
+convection scheme. The total-pressure condition \cref{eq:lid} removes the
+mechanism --- an inflow jet can no longer draw itself in by gaining
+kinetic energy --- and, applied implicitly, it holds to 0.1\,\% on inflow
+faces at speeds up to \SI{1.7}{m/s}. It is a modelling choice, not a
+numerical fix: it states that blood enters from a reservoir at rest. Its
+parameter $\beta$ and the frame of $u_n$ are part of the problem definition
+and are varied in \cref{sec:ver:robust}.
+
+\subsection{What the blood changes when the lid pressure is prescribed}
+With $p_0$ prescribed, the cavity pressure is fixed up to the pressure
+differences the flow creates, and the wall follows the no-blood solution
+except in the fast phases (\cref{sec:results:prelim}). This is a property
+of the boundary configuration, not a failure of the coupling, and it is
+what makes the no-blood steps a meaningful reference: the coupled-minus-no-blood
+difference isolates the transient effect of moving the blood. A lid whose
+pressure depends on the flow (a resistance or Windkessel) would make the
+cavity pressure an output and the difference larger throughout; it is a
+natural extension. \TODO{Quantify the fast-phase differences with
+uncertainty after the grid study; relate them to
+$\tfrac12\rho_{\mathrm f}u^2$ and $\rho_{\mathrm f}L\,\partial u/\partial t$.}
 
 \subsection{Recommended numerical settings}
 \TODO{From the robustness map, against the converged reference: which
@@ -33,14 +51,16 @@ completion from accepted accuracy.}
 These problems are intended for numerical verification and
 reproducibility, not for the reconstruction of a cardiac cycle. The
 idealised geometry, the separate loading phases and the permanently open
-ports provide controlled conditions for comparing numerical solutions;
-flow reversal at the open port is permitted unless excluded by the stated
-boundary condition. The geometry is that of AR25, defined numerically
+lid provide controlled conditions for comparing numerical solutions;
+flow in both directions through the lid is permitted. The geometry is that of AR25, defined numerically
 rather than from imaging; its unloaded cavity volume of \SI{168}{mL} is
 not a loaded clinical volume and is not given an anatomical
 interpretation. The passive pressure waveform of AR25 reaches systolic
-levels, so Problem~F is a stress test with that waveform, not physiological
-filling. Blood is Newtonian and no turbulence model is used; activation is
+levels, so FSI-0B is a stress test with that waveform, not physiological
+filling. The open lid replaces the mitral and aortic valves and the
+atrium and aorta behind them; inflow and outflow share one boundary, so
+intraventricular flow patterns such as the diastolic vortex ring are not
+those of a heart with valves. Blood is Newtonian and no turbulence model is used; activation is
 prescribed rather than electrophysiology-driven; the viscous term of the
 solid is first order in time. A closed-cycle benchmark with a
 lumped-parameter circulation, and a cross-code comparison, are natural

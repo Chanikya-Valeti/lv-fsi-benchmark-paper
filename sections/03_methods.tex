@@ -1,12 +1,14 @@
 \section{Reference implementation}\label{sec:methods}
 
 Reference solutions are computed with the solids4foam toolbox
-\citep{Cardiff2018} (executable \texttt{solids4Foam}) on OpenFOAM
-\TODO{distribution and version of the production runs} with PETSc
-\TODO{version}. \DATA{Commit of the FSI case and of solids4foam, OpenFOAM
-and PETSc versions, build options and local patches for every reported run;
-PR~\#571 reports OpenFOAM v2412 and PETSc 3.24 for its own earlier solid
-runs, which must not be assumed for the FSI runs.}
+\citep{Cardiff2018} (executable \texttt{solids4Foam}) on OpenFOAM v2412
+with PETSc 3.24.1, on one node of a shared-memory workstation (xenosim,
+16 MPI ranks, one rank pinned to each core). The solids4foam build is a
+local branch at commit \texttt{b4f8bf5} (PR~\#571 with the high-order
+residual of PR~\#627 and local fixes); the lid condition of
+\cref{eq:lid} is a separate library (\texttt{lvValveBCs}).
+\DATA{Public commits of the solids4foam build and of the boundary-condition
+library, and the archival DOI of the cases.}
 
 % ---------------------------------------------------------------------------
 \subsection{From the solid benchmark to the coupled problem}\label{sec:methods:inherit}
@@ -27,10 +29,10 @@ and conservation evidence of \cref{sec:results} supports them.
 Inherited from PR~\#571 / AR25 & Added and frozen by this paper \\
 \midrule
 Solid geometry, material, fibres, activation and pressure waveforms, supports, probe points &
-Cavity mesh, cap closure, ports and tubes \\
+Cavity mesh and lid \\
 Executable solid tutorial and the published AR25 comparison histories &
-Fluid equations, properties, port conditions and pressure convention \\
-Solid discretisation, stabilisation and PETSc configuration &
+Fluid equations, properties, lid condition and pressure convention \\
+Solid constitutive law and PETSc configuration (the discretisation is changed, \cref{sec:methods:solid}) &
 Fluid schemes, mesh motion, interface transfer and coupling sequence \\
 Solid verification workflow and regression test &
 Coupled reference histories, mass/energy diagnostics, FSI convergence and uncertainty \\
@@ -40,196 +42,230 @@ Coupled reference histories, mass/energy diagnostics, FSI convergence and uncert
 
 % ---------------------------------------------------------------------------
 \subsection{Solid solver}\label{sec:methods:solid}
-All values in this subsection are those of the pinned solid case
-(\texttt{benchmark1} at commit \texttt{882cf07}), which is the inherited
-baseline; the FSI runs may change the time step on the evidence of
-\cref{sec:ver:time}.
-
 \paragraph{Formulation} Cell-centred finite volume, total Lagrangian,
 total-displacement formulation
 (\texttt{nonLinearGeometryTotalLagrangianTotalDisplacement}), material law
-\texttt{viscoActiveHolzapfelOgden}. Incompressibility: mixed
-displacement--pressure formulation (\texttt{solvePressure true}), in which
-the volumetric term $U'(J)$ of \cref{eq:Psi} is replaced by a cell-centred
-pressure unknown $p_{\mathrm s}$ that satisfies the same penalty relation.
-\CODECHECK{State the sign convention of $p_{\mathrm s}$ relative to
-$U'(J)=\tfrac{\kappa}{2}(J-J^{-1})$, how it enters the stress, and the
-discrete pressure equation.}
+\texttt{viscoActiveHolzapfelOgden}. Unlike the pinned solid tutorial
+(\texttt{benchmark1} at commit \texttt{882cf07}), which uses the mixed
+displacement--pressure formulation, the coupled runs use the pure
+displacement formulation (\texttt{solvePressure false}) with the
+volumetric penalty $U'(J)$ of \cref{eq:Psi}. In our solid study the mixed
+formulation did not converge, and in early coupled runs it let $J$ drift
+(minimum $J=0.83$); the displacement
+formulation is used throughout this paper, for Problem~S as well.
 
-\paragraph{Stabilisation} Momentum: \texttt{diffStencilLaplacian} with
-\texttt{scaleFactor}~100, i.e.\ the difference between a compact- and a
-wide-stencil Laplacian of $\uu$, scaled by a stiffness and by $c_{\uu}=100$.
-Pressure: Rhie--Chow with $c_p=1$ and $c_p^{\mathrm J}=1$ in the Jacobian.
-The stiffness that scales the momentum stabilisation is the law's scalar
-tangent, $\mu_{\mathrm{tan}} = a+(a_f+a_s+a_{fs})/6 = \SI{3587.2}{Pa}$ for the
-baseline parameters, which excludes $\eta/\dt$ and is a small-strain
-estimate rather than a tangent of the anisotropic energy.
-\CODECHECK{Write the discrete stabilisation operators explicitly, with
-units; state whether each factor enters the residual equations or only the
-Jacobian/preconditioner; $c_p^{\mathrm J}$ in particular may affect solver
-convergence only.}
+\paragraph{High-order residual} The momentum residual is evaluated with a
+high-order face reconstruction (\texttt{highOrderResidual true}): a
+least-squares polynomial of order $p=1$ on an extended stencil
+(\texttt{faceStencilExtraCells} 100, radially symmetric exponential
+weights, $k=6$). The Jacobian is the standard low-order one
+(\texttt{highOrderJacobian false}) and serves as the Newton
+preconditioner. Momentum stabilisation: the $\alpha$ form with scale factor
+1. \CODECHECK{Write the high-order reconstruction, the $\alpha$
+stabilisation operator and its stiffness scale explicitly from the pinned
+source, with units.}
 
 \paragraph{Non-linear and linear solvers} PETSc SNES Newton with
 backtracking line search (\texttt{newtonls}, \texttt{bt}), matrix-free
-Jacobian (\texttt{snes\_mf}, \texttt{snes\_mf\_operator}),
-\texttt{snes\_rtol} $10^{-6}$, \texttt{snes\_atol} $10^{-10}$; linear solver
-LGMRES (restart 200, \texttt{ksp\_rtol} $10^{-4}$, at most 300 iterations)
-with a Schur-complement field split (lower factorisation, \texttt{a11}
-Schur preconditioner; block size 4, displacement fields 0--2, pressure
-field 3), each block preconditioned once with HYPRE BoomerAMG (strong
-threshold 0.6, one sweep up and down, one aggressive-coarsening level,
-HMIS coarsening, \texttt{ext+i} interpolation, $P_{\max}=1$, truncation
-0.3, at most 25 levels). The dictionary sets
-\texttt{snes\_max\_linear\_solve\_fail} to $10^5$, a permissive policy on
-failed linear solves; no SNES maximum iteration count is set.
-\CODECHECK{Report the resolved SNES iteration limit and the actual
-converged reasons of the production runs; set the limit explicitly in the
-released case. The displacement predictor is commented out in the
-dictionary; confirm its runtime behaviour.} The mixed formulation runs in
-serial at the pinned commit; the displacement formulation runs in
-parallel.
+Jacobian with the low-order matrix as preconditioner (\texttt{snes\_mf},
+\texttt{snes\_mf\_operator}), \texttt{snes\_rtol} $10^{-6}$,
+\texttt{snes\_atol} $10^{-10}$; LGMRES (restart 200, \texttt{ksp\_rtol}
+$10^{-6}$, at most 1000 iterations) preconditioned by HYPRE BoomerAMG (one
+iteration, strong threshold 0.6, one sweep up and down, one
+aggressive-coarsening level, HMIS coarsening, \texttt{ext+i}
+interpolation, $P_{\max}=1$, at most 25 levels). \texttt{snes\_max\_linear\_solve\_fail}
+is $10^5$ and no SNES iteration limit is set. \CODECHECK{Report the
+resolved SNES iteration limit and the converged reasons of the production
+runs; set the limit explicitly in the released case.}
 
-\paragraph{Time integration} \texttt{backward} (BDF2) for both $\dot\uu$
-and $\ddot\uu$ (\texttt{ddtSchemes}, \texttt{d2dt2Schemes}). The viscous
-stress uses a first-order difference of the Green--Lagrange strain over
-the time step, $\dot\EE\approx[\EE^{n}-\EE^{n-1}]/\dt$ with
-$\EE=\tfrac12(\FF^{\mathsf T}\FF-\II)$, so the temporal accuracy of the
+\paragraph{Time integration} \texttt{backward} (BDF2) for $\dot\uu$ and
+$\ddot\uu$. The viscous stress uses a first-order difference of the
+Green--Lagrange strain over the time step,
+$\dot\EE\approx[\EE^{n}-\EE^{n-1}]/\dt$, so the temporal accuracy of the
 solid is not formally second order; the observed order is measured, not
 assumed (\cref{sec:ver:time}). \CODECHECK{Start-up of BDF2 at the first
 step and the handling of old-time fields during FSI sub-iterations.}
 
-\paragraph{Baseline time step and output} $\dt=\SI{1}{ms}$ on $[0,1]$\,s
-(the inherited solid case); fields written every \SI{10}{ms} in ASCII with
-8 significant digits; point displacements by \texttt{solidPointDisplacement}
-at $\vect p_0$, $\vect p_1$ every step.
+\paragraph{Time step and output} $\dt=\SI{1}{ms}$ on $[0,1]$\,s; fields
+written every \SI{10}{ms}; point displacements by
+\texttt{solidPointDisplacement} at $\vect p_0$, $\vect p_1$ every step.
 
 % ---------------------------------------------------------------------------
 \subsection{Fluid solver}\label{sec:methods:fluid}
-\DATA{All values below are from the preliminary \texttt{leftVentricle} FSI
-tutorial and are provisional until the benchmark FSI case is frozen.}
-PIMPLE pressure--velocity coupling (\texttt{pimpleFluid}) on a moving mesh
-with the flux correction for the time derivative (\texttt{ddtCorr true});
-\TODO{outer correctors, pressure correctors, non-orthogonal correctors,
-residual controls}. Pressure is kinematic (\si{m^2/s^2}) in the fluid
-solver; all pressures in this paper are reported in \si{Pa}. Mesh motion:
-\TODO{motion solver, diffusivity, moving and fixed patches}; face fluxes are
-computed from swept volumes. Schemes: implicit Euler in time (baseline of
-the tutorial; \texttt{backward} is tested), Gauss linear gradients,
-\texttt{linearUpwind grad(U)} convection, Gauss linear corrected
-Laplacians. Linear solvers: \TODO{p: GAMG, tolerance; U: PBiCGStab,
-tolerance}.
+PIMPLE pressure--velocity coupling (\texttt{pimpleFluid}) on a moving mesh,
+laminar, with the flux correction for the time derivative
+(\texttt{ddtCorr true}): 4 outer correctors, 3 pressure correctors and 1
+non-orthogonal corrector per outer corrector; outer-corrector residual
+control on $\vv$ at $10^{-5}$. Pressure is kinematic (\si{m^2/s^2}) in the
+solver; all pressures in this paper are reported in \si{Pa}.
+Schemes: implicit Euler in time; least-squares gradients; Gauss upwind
+convection (\texttt{div(phi,U)}); Gauss linear corrected Laplacians;
+linear interpolation. Linear solvers: pressure GAMG (Gauss--Seidel
+smoother, tolerance $10^{-6}$, relative tolerance $10^{-3}$); velocity
+DILU-preconditioned PBiCG (tolerance $10^{-9}$, relative $10^{-3}$).
+First-order upwind convection is the baseline: in pilot active runs on
+an earlier fluid mesh, linear-upwind convection failed at \SI{0.29}{s}
+where upwind did not. Its cost in accuracy is part of the convection
+sensitivity of \cref{sec:ver:robust}.
+
+\paragraph{Mesh motion} \texttt{velocityLaplacian}: a Laplace equation for
+the point velocity with diffusivity $1/r^2$, $r$ the distance from
+$\Gfsi$ (\texttt{quadratic inverseDistance}), so that cells near the wall
+move almost rigidly. On $\Gfsi$ the point motion is set by the coupling;
+on $\Glid$ it has zero gradient, so the lid follows the rim. Solved by GAMG
+to $10^{-9}$. Face fluxes are computed from swept volumes.
+
+\paragraph{Wall} Velocity \texttt{newMovingWallVelocity} (the wall
+velocity from the mesh motion, so that the swept-volume flux through
+$\Gfsi$ is zero); pressure \texttt{movingWallPressure}, a Neumann condition
+$\partial p/\partial n = -\rho_{\mathrm f}\,\nn\cdot\vect a_{\mathrm w}$ with
+$\vect a_{\mathrm w}$ the wall acceleration.
+
+\subsection{Discrete lid condition}\label{sec:methods:lid}
+\Cref{eq:lid} is applied implicitly in the pressure equation as a Robin
+(mixed) condition. Evaluated explicitly from the last velocity, the
+face-by-face feedback of \cref{eq:lid} has gain
+$|u_n|\,r_{AU}\,\delta\approx4$ on the baseline mesh ($r_{AU}$ the inverse
+diagonal of the momentum matrix, $\delta$ the face delta coefficient), and
+the pressure correction stalls or diverges. The dynamic-pressure term is
+therefore linearised as $p_b = p_0 + k\,u_n$ with
+$k=\tfrac12\beta|u_n^*|$ ($u_n^*$ the latest normal velocity, kinematic
+pressure), and the face flux of the pressure equation,
+$u_n = \phi^{HbyA}_b/|\vect S_f| - r_{AU,b}\,\delta\,(p_b-p_P)$, is
+substituted, giving
+\begin{equation}
+p_b = f\Bigl(p_0 + k\,\frac{\phi^{HbyA}_b}{|\vect S_f|}\Bigr) + (1-f)\,p_P,\qquad
+f = \frac{1}{1+k\,r_{AU,b}\,\delta}
+\end{equation}
+on inflow faces and $f=1$, $p_b=p_0$ on outflow faces. At convergence
+$u_n^*=u_n$ and \cref{eq:lid} holds exactly; we check it in every run
+(\cref{sec:qoi}). $p_0(t)$ is read from the released table by linear
+interpolation. \CODECHECK{State which $\phi^{HbyA}$ is used (the solver's
+registered field or the rebuilt one) and log it at the first call.}
 
 % ---------------------------------------------------------------------------
 \subsection{Fluid--solid coupling}\label{sec:methods:coupling}
-\paragraph{Algorithm} Partitioned and strongly coupled, Dirichlet--Neumann:
-the fluid receives the interface velocity and the solid receives the fluid
-traction. One time step proceeds as in \cref{alg:coupling}.
-\CODECHECK{Verify every line of \cref{alg:coupling} against the pinned
-\texttt{fluidSolidInterface} implementation, in particular the predictor,
-where the mesh velocity is evaluated, when old-time fields are advanced,
-and whether the residual is formed from the unrelaxed fixed-point update.}
+\paragraph{Algorithm} Partitioned, strongly coupled, Dirichlet--Neumann:
+the fluid receives the interface displacement (and from it the wall
+velocity), the solid receives the fluid traction. One time step proceeds
+as in \cref{alg:coupling}, which follows the \texttt{IQNILS} coupling class
+of the build.
 
 \begin{table}[t]
 \centering
-\caption{Coupling sequence for one time step (to be verified against the
-implementation).}
+\caption{Coupling sequence for one time step.}
 \label{alg:coupling}
 \small
 \begin{tabularx}{\linewidth}{lX}
 \toprule
-1 & Predict the interface displacement $\tilde\uu^{0}_{\Gfsi}$ from previous
-    time steps (\TODO{order}). \\
-2 & For $k=0,1,\dots$ until converged or $k=N_{\mathrm{FSI}}$: \\
-2a & Move the fluid mesh to $\tilde\uu^{k}_{\Gfsi}$; compute $\ww$ and swept-volume fluxes. \\
-2b & Solve the fluid problem with $\vv=\ww$ on $\Gfsi$ (velocity from the
-    time scheme applied to $\tilde\uu^{k}_{\Gfsi}$). \\
-2c & Evaluate $\sig_{\mathrm f}\nn_{\mathrm f}$ on the fluid side; map to the
-    solid interface faces (\TODO{mapping; current or reference areas}). \\
-2d & Solve the solid problem with this traction; obtain $\uu^{k+1}_{\Gfsi}$. \\
-2e & Residual $r^{k} = \uu^{k+1}_{\Gfsi}-\tilde\uu^{k}_{\Gfsi}$ (unrelaxed fixed-point residual). \\
-2f & Convergence test (\cref{eq:residual}); if not converged, accelerate:
-    $\tilde\uu^{k+1}_{\Gfsi} = \tilde\uu^{k}_{\Gfsi}+\omega_k r^{k}$ (fixed or
-    Aitken $\omega_k$) or the IQN-ILS update. \\
-3 & Accept the step and advance old-time fields; or, on non-convergence,
-    apply the failure policy (\cref{sec:methods:failure}). \\
+0 & Solid predictor: solve the solid once with the traction of the previous
+    time step; form the residual. \\
+1 & For $k=1,2,\dots$ until converged or $k=N_{\mathrm{FSI}}$: \\
+1a & Map the interface displacement to the fluid wall points (AMI); on
+    $k=1$ relax with $\omega_0=0.01$ until the quasi-Newton model has
+    columns, then apply the IQN-ILS update. \\
+1b & Move the fluid mesh (\cref{sec:methods:fluid}); compute $\ww$ and swept-volume fluxes. \\
+1c & Solve the fluid (PIMPLE) with $\vv=\ww$ on $\Gfsi$ and \cref{eq:lid} on $\Glid$. \\
+1d & Map the fluid wall traction (pressure and viscous parts) to the solid
+    faces (AMI) and apply it as the solid's interface traction. \\
+1e & Solve the solid (SNES). \\
+1f & Residual $\vect r^k$ = solid interface points $-$ fluid interface
+    points; convergence test \cref{eq:residual}. \\
+2 & Accept the step; on non-convergence apply the failure policy. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\paragraph{Interface pressure condition} The pressure boundary condition
-on the fluid side of $\Gfsi$ is \texttt{elasticWallPressure} with
-\texttt{hsModel secant} \citep{Tukovic2018}, a Robin-type condition that
-accounts for the local interface compliance to counter the added-mass
-effect; blood and myocardium have similar densities
-($\rho_{\mathrm f}/\rho_{\mathrm s}=1.05$), although geometry, constraints
-and the structural response also govern the strength of the effect
-\citep{Causin2005}. \CODECHECK{Write the implemented Robin equation and its
-coefficients, and the secant model of the interface compliance, from the
-pinned source.}
+\paragraph{Acceleration} IQN-ILS \citep{Degroote2009}: the inverse of the
+interface Jacobian is approximated by least squares from the residual
+differences of the current and the last three time steps
+(\texttt{couplingReuse 3}), with initial relaxation $\omega_0=0.01$. Blood
+and myocardium have similar densities ($\rho_{\mathrm f}/\rho_{\mathrm s}=1.06$),
+so the added-mass effect is strong \citep{Causin2005}; with reuse, most
+steps converge in 2--3 iterations (\cref{sec:results}).
 
-\paragraph{Convergence criterion} The tutorial sets
-\texttt{outerCorrTolerance} $5\times10^{-5}$ and \texttt{nOuterCorr} 30. The
-entries \texttt{robinPressureReference} ($0.1$, in the fluid pressure
-units) and \texttt{robinFluxReferenceVelocity} (\SI{0.01}{m/s}) are lower
-bounds on the scales used to normalise the pressure-change and
-interface-flux residuals; they are stopping-criterion parameters, not Robin
-impedance coefficients, and moving them changes the admissible absolute
-residual rather than the physics. The displacement residual of the
-implementation is \CODECHECK{exact norm, support (points or faces), area
-weighting, reference scale and floor}; the form
+\paragraph{Interface transfer} Arbitrary mesh interface (AMI) for faces and
+points, updated every step. The fluid wall uses the solid's endocardial
+nodes (\cref{sec:methods:meshes}), so the mapping is conforming: each
+fluid triangle lies inside one solid quadrilateral.
+
+\paragraph{Convergence criterion} With $\vect r^k$ the vector of point
+mismatches on $\Gfsi$, two relative norms are formed,
 \begin{equation}
-\|r^{k}\|_{\mathrm{rel}} =
-\frac{\|r^{k}\|_{2}}{\max\bigl(\max_{\Gfsi}\|\uu^{k+1}_{\Gfsi}\|,\;u_{\mathrm{floor}}\bigr)}
-\le \epsilon_{\mathrm{FSI}}
+r_1^k = \frac{\|\vect r^k\|_2}{\max_{\text{run}}\|\vect r\|_2},\qquad
+r_2^k = \frac{\|\vect r^k\|_2}{\max_{\text{run}}\|\vect d_{\Gfsi}\|_2},
 \label{eq:residual}
 \end{equation}
-is a placeholder: an unweighted 2-norm scales with the number of interface
-nodes and its denominator vanishes at rest, so the manuscript will report
-the implemented definition and, if a mesh-independent diagnostic is added,
-label it as a new diagnostic.
-
-\paragraph{Acceleration} The tutorial uses \texttt{fixedRelaxation} with
-$\omega=1$, i.e.\ no relaxation. The baseline for the reference runs will be
-chosen from the pilot runs among fixed relaxation, Aitken dynamic
-relaxation \citep{Kuttler2008} and IQN-ILS \citep{Degroote2009}
-(\cref{sec:ver:robust}). \CODECHECK{Confirm that each method is available
-and compatible with \texttt{elasticWallPressure} at the pinned version.}
+where the maxima are running maxima over all iterations so far of the run
+and $\vect d_{\Gfsi}$ is the total interface displacement; the step is
+accepted when $\min(r_1^k,r_2^k)\le\epsilon_{\mathrm{FSI}}=10^{-5}$, with at
+most $N_{\mathrm{FSI}}=150$ iterations (the default
+\texttt{requireAllResidualMeasures false}). In practice $r_2$ decides: in
+the baseline runs $r_1$ was still above $10^{-5}$ at the accepted iteration
+in 82--98\,\% of the steps, because its scale is the mismatch of the very
+first iteration of the run. $r_2\le10^{-5}$ corresponds to an RMS point
+mismatch of about 0.1--\SI{0.3}{\micro m} for wall displacements of
+6--\SI{27}{mm}. Both norms are unweighted 2-norms over the interface points
+and so depend on the number of points; the criterion is not mesh
+independent. \AUTHOR{State the criterion as $r_2\le10^{-5}$, or require both
+measures (\texttt{requireAllResidualMeasures yes}) and show on one case
+that the QoIs do not change.}
 
 \paragraph{Failure policy}\label{sec:methods:failure}
-A time step that reaches $N_{\mathrm{FSI}}$ iterations without meeting
-\cref{eq:residual} has not converged. \AUTHOR{Policy: terminate the run,
-or halve $\dt$ and repeat the step (with a minimum $\dt$). A run that
-reaches the end time with unconverged steps or failed inner solves is not a
-successful reference run; the success criterion of
-\cref{sec:ver:robust} requires completion \emph{and} convergence of every
-step \emph{and} the conservation and mesh-quality checks.}
+The runs set \texttt{allowUnconvergedCoupling yes}, under which a step that
+reaches $N_{\mathrm{FSI}}$ is accepted with a warning; no step of the
+baseline runs reached it (maximum 9 iterations). \AUTHOR{For the reference
+runs: terminate on non-convergence. A run with unconverged steps or failed
+inner solves is not a reference run.}
 
 % ---------------------------------------------------------------------------
-\subsection{Meshes}
-Solid: the all-hexahedral O-grid meshes of the solid case, levels M1--M4.
-Fluid: \AUTHOR{conforming hexahedral cavity mesh, nodes matching the solid
-at $\Gfsi$ or non-matching with interpolation; mesh of the cap, ports and
-tubes}. \Cref{tab:meshes} lists cell counts and quality.
+\subsection{Meshes}\label{sec:methods:meshes}
+\paragraph{Solid} All-hexahedral O-grid meshes of the AR25 myocardium,
+levels L1--L3 (\cref{tab:meshes}), nested with ratio 2 in each direction.
+Each surface is mapped to a disc with the apex at its centre; an apical
+square of $n_{\mathrm{cap}}\times n_{\mathrm{cap}}$ cells avoids a singular
+axis, a ring of $4n_{\mathrm{cap}}\times n_{\mathrm{ring}}$ cells blends from
+it to the base, and $n_{\mathrm{wall}}$ layers span the wall. The baseline
+L2 ($16\times36\times6$) has 64 cells around the base and 6 through the
+wall (\num{15360} cells; edge length 1.2--\SI{3.9}{mm}, median
+\SI{2.6}{mm}; maximum non-orthogonality \SI{58.2}{\degree}, skewness 0.53).
+Generator: \texttt{makeOGridMesh.py}. \DATA{Release of the generator.}
+
+\paragraph{Fluid} Tetrahedral cavity meshes generated from the solid mesh
+(\texttt{makeFluidMesh.py}). The fluid wall uses exactly the solid's
+endocardial nodes: each endocardial quadrilateral is split into two
+triangles along its shorter diagonal. The lid is meshed in the rim plane by
+gmsh (Frontal--Delaunay) with the solid's rim nodes as its boundary, and
+the closed surface is filled by gmsh (Delaunay, maximum size $h$, Netgen
+optimisation). The baseline L2 ($h=\SI{2.5}{mm}$) has \num{42452} cells,
+\num{5120} wall and 780 lid triangles, edge length 1.4--\SI{5.9}{mm}
+(median \SI{3.4}{mm}), maximum non-orthogonality \SI{54.5}{\degree} (no
+cell above \SI{60}{\degree}) and skewness 0.66, and encloses
+\SI{167.91}{mL} (0.2\,\% below the analytical $V_0$, from the faceted
+wall). Splitting each quadrilateral along a fixed diagonal instead left
+about 100 wall cells above \SI{60}{\degree} (maximum \SI{70}{\degree}),
+where the pilot active runs failed; no gmsh optimisation removed them. As
+the cavity contracts to half its volume the maximum non-orthogonality
+stays below \SI{58.1}{\degree} and the smallest cell volume falls from
+0.63 to \SI{0.44}{mm^3}.
 
 \begin{table}[t]
 \centering
-\caption{Mesh levels. Solid divisions: square side $\times$ ring $\times$
-wall. M1$\to$M2 is not a uniform factor-2 refinement (3 and 5 cells through
-the wall; effective 3-D ratio $(12800/1920)^{1/3}=1.88$); M2$\to$M3 and
-M3$\to$M4 are.}
+\caption{Mesh levels. The solid levels are nested with ratio 2; the fluid
+levels follow from the solid wall nodes and the tetrahedral size $h$.}
 \label{tab:meshes}
 \small
 \resizebox{\linewidth}{!}{%
-\begin{tabular}{lrrrrr}
+\begin{tabular}{lrrrrrr}
 \toprule
-Level & Solid divisions & Solid cells & Fluid cells & $h_{\Gfsi}$ [mm] & max non-orth.\ [\si{\degree}] \\
+Level & Solid $n_{\mathrm{cap}}\times n_{\mathrm{ring}}\times n_{\mathrm{wall}}$ & Solid cells & Fluid $h$ [mm] & Fluid cells & Wall / lid faces & max non-orth.\ s / f [\si{\degree}] \\
 \midrule
-M1 & $8\times18\times3$    & \num{1920}   & \DATA{} & \DATA{} & \DATA{} \\
-M2 & $16\times36\times5$   & \num{12800}  & \DATA{} & \DATA{} & \DATA{} \\
-M3 & $32\times72\times10$  & \num{102400} & \DATA{} & \DATA{} & \DATA{} \\
-M4 & $64\times144\times20$ & \num{819200} & \DATA{} & \DATA{} & \DATA{} \\
+L1 & $8\times18\times3$  & \num{1920}   & 5.0$^{*}$  & -- & \num{1280} / -- & -- \\
+L2 & $16\times36\times6$  & \num{15360}  & 2.5         & \num{42452} & \num{5120} / 780 & 58.2 / 54.5 \\
+L3 & $32\times72\times12$ & \num{122880} & 1.25$^{*}$ & -- & \num{20480} / -- & -- \\
 \bottomrule
 \end{tabular}}
+\par\smallskip\footnotesize $^{*}$ Proposed. \DATA{L1 and L3 fluid meshes and their statistics.}
 \end{table}
 
 % ---------------------------------------------------------------------------
@@ -247,49 +283,46 @@ readable summary of the baseline; the dictionaries are the record.
 
 \begin{table}[p]
 \centering
-\caption{Baseline numerical settings. ``Solid'' values are those of the
-pinned solid case; ``fluid'' and ``coupling'' values are those of the
-preliminary FSI tutorial and are provisional. Starred entries are varied
-in \cref{sec:ver:robust}.}
+\caption{Baseline numerical settings of the coupled runs (identical for
+FSI-0A, FSI-0B and FSI-1, and for the solid in Problem~S). Starred entries
+are varied in \cref{sec:ver:robust}.}
 \label{tab:settings}
 \scriptsize
 \begin{tabularx}{\linewidth}{lX}
 \toprule
-\multicolumn{2}{l}{\textbf{Solid (pinned)}} \\
+\multicolumn{2}{l}{\textbf{Solid}} \\
 Solid model & \texttt{nonLinearGeometryTotalLagrangianTotalDisplacement}; \texttt{PETScSNES} \\
-Incompressibility$^*$ & mixed $\uu$--$p$ (\texttt{solvePressure true}) \\
-Momentum stabilisation$^*$ & \texttt{diffStencilLaplacian}, $c_{\uu}=100$; stiffness scale $\mu_{\mathrm{tan}}=\SI{3587.2}{Pa}$ \\
-Pressure stabilisation$^*$ & Rhie--Chow, $c_p=1$, $c_p^{\mathrm J}=1$ \\
+Incompressibility & displacement formulation, penalty $\kappa=\SI{1e6}{Pa}$ (\texttt{solvePressure false}) \\
+Residual$^*$ & high order, $p=1$, \texttt{faceStencilExtraCells} 100, radially symmetric exponential weights $k=6$; low-order Jacobian \\
+Momentum stabilisation$^*$ & $\alpha$, scale factor 1 \\
 Gradient & \texttt{leastSquaresS4f} (\texttt{grad(t)}: \texttt{pointCellsLeastSquares}, fibre pre-processing only) \\
 Divergence / interpolation & Gauss linear / linear \\
 Laplacian / snGrad & Gauss linear corrected / corrected \\
-Time schemes$^*$ & \texttt{backward} for $\dot\uu$ and $\ddot\uu$; viscous $\dot\EE$ first-order over $\dt$ \\
-Non-linear solver & SNES \texttt{newtonls}, \texttt{bt}; \texttt{snes\_mf}, \texttt{snes\_mf\_operator}; rtol $10^{-6}$, atol $10^{-10}$; \texttt{max\_linear\_solve\_fail} $10^{5}$; max.\ iterations \CODECHECK{resolved default} \\
-Linear solver & LGMRES, restart 200, rtol $10^{-4}$, max.\ 300 \\
-Preconditioner & field split, Schur, lower, \texttt{a11}; blocks: \texttt{preonly} + BoomerAMG (1 iteration, threshold 0.6, 1/1 sweeps, agg\_nl 1, paths 1, 25 levels, HMIS, \texttt{ext+i}, $P_{\max}$ 1, trunc.\ 0.3) \\
+Time schemes & \texttt{backward} for $\dot\uu$ and $\ddot\uu$; viscous $\dot\EE$ first-order over $\dt$ \\
+Non-linear solver & SNES \texttt{newtonls}, \texttt{bt}; \texttt{snes\_mf}, \texttt{snes\_mf\_operator}; rtol $10^{-6}$, atol $10^{-10}$; \texttt{max\_linear\_solve\_fail} $10^{5}$ \\
+Linear solver & LGMRES, restart 200, rtol $10^{-6}$, max.\ 1000; BoomerAMG (1 iteration, threshold 0.6, 1/1 sweeps, agg\_nl 1, paths 1, 25 levels, HMIS, \texttt{ext+i}, $P_{\max}$ 1) \\
 Fibre coordinate $\bar t$ & PCG/FDIC, tolerance $10^{-12}$, relTol 0, max.\ 1000 \\
-Time step / output & $\dt=\SI{1}{ms}$; fields every \SI{10}{ms}, ASCII, 8 digits \\
-Supports & \texttt{solidSpringDashpot}: epi normal $10^{8}$\,Pa/m, $5\times10^{3}$\,Pa\,s/m, tangential 0; base all $10^{5}$\,Pa/m, $5\times10^{3}$\,Pa\,s/m \\
-Solid-only endocardium & \texttt{solidTraction}, pressure from \texttt{constant/timeVsPressure}, zero traction \\
-Execution & mixed formulation serial; displacement formulation parallel \\
+Supports & \texttt{solidSpringDashpot}: epi normal $10^{8}$\,Pa/m, $5\times10^{3}$\,Pa\,s/m, tangential 0; base all components $10^{5}$\,Pa/m, $5\times10^{3}$\,Pa\,s/m \\
+Interface & \texttt{solidTraction} from the fluid \\
 \midrule
-\multicolumn{2}{l}{\textbf{Fluid (provisional)}} \\
-Algorithm & \texttt{pimpleFluid}, \texttt{ddtCorr true}, \TODO{nOuter, nCorr, nNonOrthCorr, residual controls} \\
-Time scheme$^*$ & Euler (tutorial); \texttt{backward} tested \\
-Gradient / convection$^*$ & Gauss linear / \texttt{linearUpwind grad(U)} \\
+\multicolumn{2}{l}{\textbf{Fluid}} \\
+Algorithm & \texttt{pimpleFluid}, laminar, \texttt{ddtCorr true}; 4 outer, 3 pressure, 1 non-orthogonal correctors; residual control $\vv$ $10^{-5}$ \\
+Time scheme$^*$ & Euler \\
+Gradient / convection$^*$ & least squares / Gauss upwind \\
 Laplacian / snGrad & Gauss linear corrected / corrected \\
-Linear solvers & \TODO{p: GAMG, tol; U: PBiCGStab, tol} \\
-Mesh motion$^*$ & \TODO{solver, diffusivity, moving/fixed patches, quality limits} \\
-Properties & $\rho_{\mathrm f}=\SI{1050}{kg/m^3}$, $\nu_{\mathrm f}=\SI{3.333e-6}{m^2/s}$; pressure kinematic in the solver \\
+Linear solvers & $p$: GAMG, GaussSeidel, tol $10^{-6}$, relTol $10^{-3}$; $\vv$: PBiCG/DILU, tol $10^{-9}$, relTol $10^{-3}$ \\
+Mesh motion$^*$ & \texttt{velocityLaplacian}, \texttt{quadratic inverseDistance} from $\Gfsi$; lid points zero gradient; GAMG tol $10^{-9}$ \\
+Wall & \texttt{newMovingWallVelocity}, \texttt{movingWallPressure} \\
+Lid$^*$ & \texttt{pressureInletOutletVelocity}; \texttt{robinTotalPressure}, $\beta=1$, $p_0(t)$ from table \\
+Properties & $\rho_{\mathrm f}=\SI{1060}{kg/m^3}$, $\nu_{\mathrm f}=\SI{3.30e-6}{m^2/s}$; pressure kinematic in the solver \\
 \midrule
-\multicolumn{2}{l}{\textbf{Coupling (provisional)}} \\
-Scheme & partitioned, strongly coupled, Dirichlet--Neumann \\
-Interface pressure & \texttt{elasticWallPressure}, \texttt{hsModel secant} \\
-Residual scales$^*$ & \texttt{robinPressureReference} 0.1 (fluid pressure units), \texttt{robinFluxReferenceVelocity} \SI{0.01}{m/s} (normalisation floors) \\
-Acceleration$^*$ & \texttt{fixedRelaxation}, $\omega=1$ (no relaxation) \\
-Tolerance / max.\ iterations$^*$ & \texttt{outerCorrTolerance} $5\times10^{-5}$; \texttt{nOuterCorr} 30 \\
-Failure policy & \AUTHOR{} \\
-Time step$^*$ & tutorial \SI{5e-5}{s}; benchmark value from \cref{sec:ver:time} \\
+\multicolumn{2}{l}{\textbf{Coupling}} \\
+Scheme & partitioned, strongly coupled, Dirichlet--Neumann; solid predictor \\
+Acceleration$^*$ & IQN-ILS, initial relaxation 0.01, reuse 3 time steps \\
+Transfer & AMI, faces and points, conforming \\
+Tolerance / max.\ iterations$^*$ & $\min(r_1,r_2)\le10^{-5}$ (\cref{eq:residual}); 150 \\
+Failure policy & \texttt{allowUnconvergedCoupling yes} (never triggered); \AUTHOR{} \\
+Time step$^*$ & $\dt=\SI{1}{ms}$, $t\in[0,1]$\,s; fields every \SI{10}{ms} \\
 \bottomrule
 \end{tabularx}
 \end{table}

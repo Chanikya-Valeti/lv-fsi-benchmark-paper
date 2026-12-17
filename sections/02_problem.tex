@@ -26,39 +26,29 @@ the rim plane is
 $V_0 = \pi b^2\bigl[c - c^3/(3a^2) + 2a/3\bigr] = \SI{168.29}{mL}$.
 
 \paragraph{Fluid domain $\Of$} The cavity enclosed by $\Gendo$ and closed at
-the endocardial rim by a cap $\Gcap$. The cap contains an inflow (mitral)
-port $\Gin$ and an outflow (aortic) port $\Gout$, both circular; the rest of
-the cap, $\Gcap\setminus(\Gin\cup\Gout)$, is an impermeable wall.
+the endocardial rim by a lid $\Glid$, initially the flat disc of the rim
+plane ($x=\SI{26.47}{mm}$, radius \SI{23.89}{mm}, area \SI{17.9}{cm^2}).
+The whole lid is the single open boundary of the fluid: there are no
+valves, ports or tubes. The lid is not a wall and has no structure behind
+it. Its boundary is the endocardial rim, which moves with the solid; its
+interior points follow the rim through the mesh-motion equation with a
+zero-gradient condition on $\Glid$ (\cref{sec:methods:fluid}), so that the lid
+translates and tilts with the base. The fluid reaction on the lid is not
+transmitted to the solid. \DATA{Maximum deviation of the lid from a plane
+over each run.}
 
-\AUTHOR{Cap kinematics. The solid base rests on springs
-($\alpha_{\mathrm{top}}=\SI{1e5}{Pa/m}$), so the endocardial rim moves
-axially and non-uniformly during loading, while the ports are most easily
-kept fixed in space. A planar cap with fixed ports and a rim that follows
-the endocardium is not kinematically consistent. Three options:
-(i) the cap is a deformable artificial fluid wall whose nodes move with a
-prescribed interpolation between the moving rim and the fixed port edges
-(wall velocity equal to the cap velocity; no structural stiffness; the
-fluid reaction on the cap is not transmitted to the solid);
-(ii) ports move rigidly with the mean rim displacement, and the cap is
-planar in the moving frame;
-(iii) the rim is constrained (e.g.\ $u_x=0$ on $\Gbase$), in which case the
-solid problem is no longer AR25's and a solid-only control with the same
-constraint must be added, with the original AR25 case kept as a separate
-verification. First inspect the basal displacement in Problem~S, then
-decide. State the chosen map $\vect x_{\mathrm{cap}}(\vect X,t)$ and
-$\ww$ on $\Gcap$ explicitly.}
-
-\AUTHOR{Ports. Radii, centres and whether short tubes are extruded from
-the cap. With the proposed values the radial clearance to the rim is
-\SI{1.4}{mm} (inflow) and \SI{1.9}{mm} (outflow) and the edge-to-edge gap is
-\SI{4.5}{mm}; these narrow regions need mesh-quality attention and do not
-guarantee clearance after deformation. Tube length is a proposal (a few
-diameters) until boundary independence is shown.}
+A cap with separate inflow and outflow ports would need a kinematic rule
+for a cap whose rim moves with the springs on $\Gbase$ while the ports do
+not, and either a constraint on the base (so that the solid problem is no
+longer AR25's) or a deforming artificial wall. The whole-lid domain avoids
+both: the solid problem is AR25's exactly, and with the lid condition of
+\cref{sec:bcs} the three coupled problems share one boundary
+configuration.
 
 \begin{table}[t]
 \centering
 \caption{Geometry. Myocardial dimensions are those of AR25; derived values
-are for the unloaded reference configuration. Port values are proposals.}
+are for the unloaded reference configuration.}
 \label{tab:geometry}
 \resizebox{\linewidth}{!}{%
 \begin{tabular}{lll}
@@ -74,9 +64,7 @@ Epicardial rim plane / radius & & \SI{24.25}{mm}, \SI{33.89}{mm} \\
 Cavity volume to the rim plane & $V_0$ & \SI{168.29}{mL} \\
 Wall thickness, equator / apex & & \SI{10}{mm} / \SI{7}{mm} \\
 \midrule
-Inflow port radius / centre $(y,z)$ & $R_{\mathrm{in}}$, $\vect c_{\mathrm{in}}$ & \AUTHOR{\SI{11}{mm}; $(+11.5, 0)$\,mm} \\
-Outflow port radius / centre $(y,z)$ & $R_{\mathrm{out}}$, $\vect c_{\mathrm{out}}$ & \AUTHOR{\SI{9}{mm}; $(-13, 0)$\,mm} \\
-Tube length & $L_{\mathrm{tube}}$ & \AUTHOR{} \\
+Lid area at rest & $|\Glid|$ & \SI{17.9}{cm^2} \\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -85,9 +73,9 @@ Tube length & $L_{\mathrm{tube}}$ & \AUTHOR{} \\
 \centering
 \fbox{\parbox[c][5cm][c]{0.9\linewidth}{\centering
 \TODO{Fig.~1: (a) myocardium with $\Gendo,\Gepi,\Gbase$, axes, points
-$\vect{p}_0,\vect{p}_1$; (b) fluid domain with $\Gcap,\Gin,\Gout$ and the
-rim/port treatment; (c) fibre and sheet fields; (d) cut through solid and
-fluid meshes M1--M4.}}}
+$\vect{p}_0,\vect{p}_1$; (b) fluid domain with $\Gendo$ and the lid
+$\Glid$; (c) fibre and sheet fields; (d) cut through the solid and fluid
+meshes L1--L3.}}}
 \caption{Benchmark geometry, boundaries and meshes.}
 \label{fig:geometry}
 \end{figure}
@@ -208,11 +196,12 @@ $\Of$ with mesh velocity $\ww$:
 \sig_{\mathrm{f}} &= -p\,\II + 2\mu_{\mathrm{f}}\tens D,\qquad
 \tens D = \operatorname{sym}(\nabla\vv),
 \end{align}
-with $\rho_{\mathrm f}=\SI{1050}{kg/m^3}$ and
-$\mu_{\mathrm f}=\SI{3.5e-3}{Pa.s}$ ($\nu_{\mathrm f} = \SI{3.33e-6}{m^2/s}$).
+with $\rho_{\mathrm f}=\SI{1060}{kg/m^3}$ and
+$\mu_{\mathrm f}=\SI{3.5e-3}{Pa.s}$ ($\nu_{\mathrm f} = \SI{3.30e-6}{m^2/s}$),
+physiological values; the density is not lowered to ease the coupling.
 Gravity is neglected. No turbulence model is used; the Reynolds number
-$Re=\rho_{\mathrm f}U D/\mu_{\mathrm f}$, with $U$ the peak port mean velocity
-and $D$ the port diameter, is reported as a characterisation of each
+$Re=\rho_{\mathrm f}U D/\mu_{\mathrm f}$, with $U$ the peak mean normal
+velocity through the lid and $D$ the lid diameter, is reported as a characterisation of each
 problem, not as proof of laminar flow (the tests are not periodic, so no
 Womersley number is defined).
 
@@ -241,85 +230,102 @@ $\alpha_{\mathrm{epi}}=\SI{1e8}{Pa/m}$, $\beta_{\mathrm{epi}}=\SI{5e3}{Pa.s/m}$,
 and on $\Gbase$ all components with $\alpha_{\mathrm{top}}=\SI{1e5}{Pa/m}$,
 $\beta_{\mathrm{top}}=\SI{5e3}{Pa.s/m}$.
 
-\paragraph{Fluid} On the cap wall, $\vv=\ww$ (no slip relative to the moving
-wall; $\ww=\vect0$ where the cap is fixed). The port conditions depend on
-the problem (\cref{sec:steps}). A closed port is a wall. An open port
-carries either a prescribed normal traction
-$\sig_{\mathrm f}\nn_{\mathrm f} = -p_{\mathrm{port}}(t)\,\nn_{\mathrm f}$
-with zero tangential velocity gradient (pressure-driven), or a prescribed
-volumetric flow rate $Q(t)$, defined positive \emph{into} the cavity, with a
-plug profile (flow-driven). An open pressure port is bidirectional: nothing
-prevents inflow through the nominal outlet or outflow through the nominal
-inlet, in particular during relaxation after contraction or while the
-prescribed pressure falls. The benchmark permits this and reports both net
-and gross port volumes (\cref{sec:qoi}).
-\AUTHOR{Treatment of reverse flow at open pressure boundaries (none, or an
-inflow stabilisation term) is part of the problem definition and must be
-fixed and stated.}
+\paragraph{Fluid: lid condition} With $u_n=\vv\cdot\nn_{\mathrm f}$ the normal
+velocity on $\Glid$ (positive out of the cavity), the lid carries a
+\emph{total-pressure} condition with reservoir pressure $p_0(t)$:
+\begin{equation}
+p = p_0(t) - \beta\,\tfrac12\rho_{\mathrm f}\,u_n^2 \quad\text{where } u_n<0
+\text{ (inflow)},\qquad
+p = p_0(t) \quad\text{where } u_n\ge0 \text{ (outflow)},
+\label{eq:lid}
+\end{equation}
+with $\beta=1$. On outflow faces the velocity has zero normal gradient; on
+inflow faces its tangential component is zero and its normal component
+follows from the flux. Blood that enters the cavity thus loses its dynamic
+pressure, as if drawn from a reservoir at rest at $p_0$, while blood that
+leaves sees the static pressure $p_0$. The lid is bidirectional; the
+benchmark permits flow in both directions and reports net and gross lid
+volumes (\cref{sec:qoi}).
+
+The total-pressure form is part of the problem definition, not a
+stabilisation. With a fixed static pressure on an inflow boundary, an
+inflow jet can gain kinetic energy without bound: in our pilot runs every
+case with a static-pressure lid failed during inflow, at the corner where
+the lid meets the wall (active contraction at \SI{0.62}{s}, during
+refilling; passive loading at \SI{0.22}{s}), independently of $\dt$, the
+convection scheme and the outflow treatment. With \cref{eq:lid} all three
+coupled problems run the full second (\cref{sec:results}). The velocity in
+$u_n$ is the absolute fluid velocity, not the velocity relative to the
+moving lid. \AUTHOR{Absolute or lid-relative $u_n$, and the value of
+$\beta$ (1, with 0.5 as a sensitivity), must be frozen; both are reported.}
+\Cref{sec:methods:lid} gives the implicit discrete form.
+
+\paragraph{Fluid: wall} On $\Gfsi$ no slip relative to the moving wall,
+$\vv=\dot\uu$ (\cref{eq:interface}).
 
 \paragraph{Initial conditions} $\uu=\dot\uu=\vect0$, $\vv=\vect0$, $p=0$,
-$\tau(0)=p_{\mathrm{port}}(0)=0$, mesh in the reference configuration. Since
+$\tau(0)=p_0(0)=0$, mesh in the reference configuration. Since
 all forcing starts from zero, the initial state is an equilibrium and no
 ramp or pre-stress is applied. The time origin is that of AR25.
 
 % ===========================================================================
 \subsection{Benchmark problems}\label{sec:steps}
-The cardiac cycle is not simulated. Filling and contraction are posed as
-two separate problems on $t\in[0,1]$\,s, each starting from the reference
-configuration at rest, and each the counterpart of an AR25 Step~0 case
-(\cref{tab:problems}). Only one port is open in each problem, so no valve
-model is needed.
+The problems mirror the three steps of AR25 Benchmark~1, so that each
+coupled problem has a no-blood counterpart already solved by nine codes
+(\cref{tab:problems}). Each is solved on $t\in[0,1]$\,s from the reference
+configuration at rest. The activation $\tau(t)$ and the pressure $p(t)$ are
+the AR25 waveforms of \cref{eq:tau,eq:p}; in the coupled problems $p(t)$ is
+applied as the lid reservoir pressure $p_0(t)$ of \cref{eq:lid} instead of
+on the endocardium.
 
 \begin{description}
-\item[{Problem S --- solid only.}]
+\item[{Problem S --- no blood.}]
   AR25 Benchmark~1, Steps~0A, 0B and~1, with the prescribed endocardial
   pressure of AR25 and no fluid, solved with the solid solver, meshes and
-  settings used in Problems F and C. Compared with the nine AR25 numerical
-  solutions (\cref{sec:ver:solid}).
-\item[{Problem F --- pressure-driven passive deformation.}] $\tau\equiv0$.
-  $\Gin$ open, $\Gout$ a wall. Core variant F-p: $p_{\mathrm{port}}(t)=p(t)$ of
-  \cref{eq:p}, the same waveform AR25 Step~0B prescribes over the whole
-  endocardium. Extension F-Q: $Q_{\mathrm{in}}(t)$ prescribed, which imposes
-  the cavity volume kinematically. \AUTHOR{F-Q waveform: profile, amplitude,
-  duration, sign and compatibility with the initial rest state must be
-  frozen and released; e.g.\ $Q_{\mathrm E}\sin^2(\pi t/t_{\mathrm f})$ on
-  $[0,t_{\mathrm f}]$ and zero after.}
-\item[{Problem C --- activation-driven contraction.}] $\tau(t)$ of
-  \cref{eq:tau}. $\Gin$ a wall, $\Gout$ open. Core variant C-p:
-  $p_{\mathrm{port}}=0$ (traction-free outlet), the counterpart of AR25
-  Step~0A (active, $p=0$ on the endocardium). \AUTHOR{Optional C-R: resistive
-  or three-element Windkessel outlet. Keep as supplementary/future work
-  unless its equations, parameters and initialisation are fully specified
-  and run.}
+  settings used in the coupled problems. Compared with the nine AR25
+  numerical solutions (\cref{sec:ver:solid}).
+\item[{FSI-0A --- active contraction, lid open to $p_0=0$.}] $\tau(t)$,
+  $p_0\equiv0$. Counterpart of AR25 Step~0A (active, $p=0$ on the
+  endocardium). The cavity ejects through the lid during contraction and
+  refills through it during relaxation.
+\item[{FSI-0B --- passive loading, $p_0=p(t)$.}] $\tau\equiv0$,
+  $p_0=p(t)$. Counterpart of AR25 Step~0B. The cavity fills through the lid
+  as the pressure rises and empties as it falls.
+\item[{FSI-1 --- active contraction against $p_0=p(t)$.}] $\tau(t)$ and
+  $p_0=p(t)$. Counterpart of AR25 Step~1, and the problem closest to a
+  heartbeat: the muscle contracts against a rising pressure.
 \end{description}
+A lid with a flow-dependent pressure, for example a resistance
+$p_0 = p(t) + R\,Q$ or a Windkessel, would make the cavity pressure an
+output of the coupled problem. It is left as an extension and is not part
+of this benchmark.
 
 \begin{table}[t]
 \centering
-\caption{Benchmark problems and their solid-only counterparts in AR25.
+\caption{Benchmark problems and their no-blood counterparts in AR25.
 $p(t)$ is the waveform of \cref{eq:p} (AR25 Table~4); $\tau(t)$ that of
-\cref{eq:tau} (AR25 Table~3).}
+\cref{eq:tau} (AR25 Table~3). In the coupled problems the pressure is
+imposed at the lid, \cref{eq:lid}, not on the endocardium.}
 \label{tab:problems}
 \small
-\resizebox{\linewidth}{!}{%
-\begin{tabular}{llllll}
+\begin{tabular}{lllll}
 \toprule
-Problem & Status & Activation & $\Gin$ & $\Gout$ & AR25 counterpart \\
+Problem & Activation & Endocardium & Lid $p_0$ & AR25 counterpart \\
 \midrule
-S   & core      & as AR25 & -- & -- & Steps 0A, 0B, 1 (same problem) \\
-F-p & core      & $\tau=0$ & $p_{\mathrm{port}}=p(t)$ & wall & Step 0B (loading differs, see text) \\
-F-Q & extension & $\tau=0$ & $Q_{\mathrm{in}}(t)$ & wall & -- \\
-C-p & core      & $\tau(t)$ & wall & $p_{\mathrm{port}}=0$ & Step 0A (loading differs, see text) \\
-C-R & optional  & $\tau(t)$ & wall & Windkessel & -- \\
+S      & as AR25 & $p$ prescribed & -- & Steps 0A, 0B, 1 (same problem) \\
+FSI-0A & $\tau(t)$ & fluid traction & 0      & Step 0A \\
+FSI-0B & 0         & fluid traction & $p(t)$ & Step 0B \\
+FSI-1  & $\tau(t)$ & fluid traction & $p(t)$ & Step 1 \\
 \bottomrule
-\end{tabular}}
+\end{tabular}
 \end{table}
 
-\paragraph{Meaning of the solid-only comparison}
+\paragraph{Meaning of the no-blood comparison}
 In Problem~S the pressure acts uniformly over the whole endocardium. In the
-coupled problems the pressure (or zero traction) is imposed at a port, and
-the endocardial traction --- a spatially varying pressure plus viscous shear
---- follows from the fluid solution; the cap and port geometry also enter.
-The difference between the coupled and the solid-only displacement is
+coupled problems the pressure is imposed at the lid, and the endocardial
+traction --- a spatially varying pressure plus viscous shear --- follows
+from the fluid solution.
+The difference between the coupled and the no-blood displacement is
 therefore a comparison of two loading models under the chosen boundary
 configuration. It is not an FSI verification error, and it does not by
 itself separate the contributions of fluid inertia, viscosity or coupling
@@ -327,14 +333,23 @@ error. Three distinct activities are kept apart throughout:
 (i)~solid cross-code comparison (Problem~S against the AR25 solutions);
 (ii)~FSI solution verification (spatial, temporal and iterative convergence
 and conservation of the coupled problems, \cref{sec:verification}); and
-(iii)~physical-model comparison (coupled vs.\ solid-only response).
-In F-p and C-p the cavity volume is an output, so partitioned coupling does
-not face a pure-kinematic fluid boundary; F-Q, in which the enclosed volume is
-prescribed and the cavity pressure is determined only by the solid, is the
-harder test for partitioned iterations \citep{Kuttler2006}.
-The passive pressure of \cref{eq:p} reaches \SI{16}{kPa}, a systolic rather
-than a diastolic level; F-p is therefore a numerical stress test with the
-AR25 waveform, not a physiological filling phase.
+(iii)~physical-model comparison (coupled vs.\ no-blood response).
+Because $p_0$ is prescribed at the lid, the cavity pressure is fixed up to
+the pressure differences the flow itself creates: of order
+$\tfrac12\rho_{\mathrm f}u^2$ and $\rho_{\mathrm f}L\,\partial u/\partial t$,
+from a few pascals on the plateaus to about \SI{1.5}{kPa} during the fastest
+inflow of FSI-0B, against a $p_0$ of up to \SI{16}{kPa}.
+The coupled wall motion is therefore expected to follow the no-blood
+answer except where these terms are large, which is during the fast
+phases: the onset of ejection and of refilling, and in FSI-0B the steep
+rise of $p(t)$, when blood must be accelerated through the lid before the
+wall can move. The coupled-minus-no-blood difference concentrates there,
+and the fluid quantities of \cref{sec:qoi} (lid flow, kinetic energy,
+intraventricular pressure difference, vortical structures) carry the
+information that the no-blood problem cannot give. The passive pressure of
+\cref{eq:p} reaches \SI{16}{kPa}, a systolic rather than a diastolic level;
+FSI-0B is therefore a numerical stress test with the AR25 waveform, not a
+physiological filling phase.
 
 % ===========================================================================
 \subsection{Quantities of interest}\label{sec:qoi}
@@ -346,11 +361,11 @@ For each problem, with sampling every \SI{1}{ms} for all time series (the
   (interpolated from the cell-centred field with \TODO{interpolation}), and
   at the epicardial apex $\vect p_{\mathrm{apex}}=(-0.097,0,0)$\,m;
 \item cavity volume $V(t)$ from the closed oriented surface
-  $\Gendo\cup\Gcap$, $V=\tfrac13\oint\vect x\cdot\nn\,\mathrm da$ (if tubes
-  are present, the tube volume is reported separately), and the port flow
-  rate $Q(t)=-\int_{\mathrm{port}}(\vv-\ww)\cdot\nn_{\mathrm f}\,\mathrm da$,
-  positive into the cavity;
-\item net port volume $\int_0^t Q\,\mathrm ds$ and gross outward volume
+  $\Gendo\cup\Glid$, $V=\tfrac13\oint\vect x\cdot\nn\,\mathrm da$, and the
+  lid flow rate $Q(t)=-\int_{\Glid}(\vv-\ww)\cdot\nn_{\mathrm f}\,\mathrm da$,
+  positive into the cavity; end-diastolic and end-systolic volume and
+  ejection fraction where defined;
+\item net lid volume $\int_0^t Q\,\mathrm ds$ and gross outward volume
   $\int_0^t\pos{-Q}\,\mathrm ds$ (these differ when flow reverses); the
   ALE mass residual
   $R_V(t) = V(t)-V(0)-\int_0^t Q\,\mathrm ds$, absolute and relative to $V_0$;
@@ -360,12 +375,12 @@ For each problem, with sampling every \SI{1}{ms} for all time series (the
   between two spherical sampling regions of radius \SI{3}{mm} centred at
   \TODO{base point} and \SI{5}{mm} above the endocardial apex (region
   averages, not vertex values, so that the quantity is not method-sensitive);
-  the pressure reference is $p_{\mathrm{port}}$ on the open port;
+  the pressure reference is $p_0$ on the lid;
 \item fluid kinetic energy $E_k(t)=\tfrac12\rho_{\mathrm f}\int_{\Of}|\vv|^2$
   and viscous dissipation $\Phi_{\mathrm f}(t)=\int_{\Of}2\mu_{\mathrm f}\tens D:\tens D$;
 \item $\max_{\Os}|J-1|$ over time;
-\item for Problem F, in the plane $z=0$: the circulation of the filling
-  vortex, $\Gamma=\int_{A}\omega_z\,\mathrm dA$ over the region $A$ where
+\item during inflow (FSI-0B, and refilling in FSI-0A and FSI-1), in the
+  plane $z=0$: the circulation of the inflow vortex, $\Gamma=\int_{A}\omega_z\,\mathrm dA$ over the region $A$ where
   $\lambda_2<\lambda_{2,\mathrm{thr}}$ \TODO{threshold in \si{s^{-2}}}, and the
   position of its core (minimum of $\lambda_2$); the 2-D circulation and the
   3-D $\lambda_2$ criterion are reported as distinct diagnostics;
@@ -373,6 +388,10 @@ For each problem, with sampling every \SI{1}{ms} for all time series (the
   $x=0$, $z=0$ at $t\in\{0.2,0.3,0.4,0.5\}$\,s;
 \item peaks of each time series together with the time at which they occur,
   and values at fixed times, reported separately;
+\item the lid condition as a check: the mismatch
+  $|p-(p_0-\tfrac12\beta\rho_{\mathrm f}u_n^2)|/(\tfrac12\rho_{\mathrm f}u_n^2)$
+  averaged over inflow faces, and $p-p_0$ on outflow faces;
+\item maximum Courant number per step;
 \item coupling and cost statistics: FSI iterations per time step, solid
   Newton iterations per FSI iteration, and wall-clock time with hardware
   and core count.
