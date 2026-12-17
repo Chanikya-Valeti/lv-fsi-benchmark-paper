@@ -12,20 +12,27 @@ cardiac elastodynamics benchmark, we define a reproducible extension to FSI
 in an idealised left ventricle: a truncated-ellipsoid myocardium with an
 analytical fibre field, a visco-active Holzapfel--Ogden law and pericardial
 Robin supports, whose cavity is filled with an incompressible Newtonian
-fluid. Rather than a cardiac cycle, two valve-free problems are posed:
-pressure-driven passive deformation through an inflow port, and
-activation-driven contraction through an outflow port. Each has a solid-only
-counterpart in \citet{Arostica2025} with nine published numerical solutions,
-which verify the solid solver; the coupled problems are verified by spatial,
-temporal and iterative convergence and by mass and energy diagnostics, and
-the difference between coupled and solid-only responses characterises the
-influence of the fluid domain and boundary configuration. The contribution
+fluid. The cavity is closed by a lid that is its only open boundary, with
+a total-pressure condition: blood leaves at the reservoir pressure and
+enters having lost its dynamic pressure. No valves are modelled. Three
+coupled problems mirror the three steps of \citet{Arostica2025} Benchmark~1:
+active contraction with the lid at zero pressure, passive loading with the
+benchmark pressure waveform at the lid, and active contraction against
+that pressure. Each has a no-blood counterpart with nine published
+numerical solutions, which verify the solid solver; the coupled problems
+are verified by spatial, temporal and iterative convergence and by mass
+and energy diagnostics, and the difference between coupled and no-blood
+responses characterises what the blood changes. The contribution
 is a fully specified coupled problem and an executable reference
 configuration --- fluid discretisation, mesh motion, interface transfer,
 coupling acceleration and convergence criteria, all stated explicitly ---
 with sensitivity studies that quantify the numerical uncertainty of the
 reported quantities of interest.
-\RES{Replace with measured findings and uncertainties once runs exist.}
+On the baseline mesh all three problems run the full second with every
+coupling step converged in 2--3 iterations on average; the wall follows
+the no-blood solution to within \SI{1}{mm} except in the fast phases,
+where the blood delays it by up to \SI{6}{mm}.
+\RES{Replace with converged findings and uncertainties.}
 Geometry, meshes, case files, forcing tables and data are to be released
 with a fixed commit and archival DOI, and a minimum reporting checklist for
 ventricular FSI is proposed.
@@ -33,8 +40,9 @@ ventricular FSI is proposed.
 
 \begin{highlights}
 \item Extends the Ar\'ostica et al.\ (2025) cardiac elastodynamics benchmark to FSI.
-\item Two valve-free problems: pressure-driven filling, activation-driven contraction.
-\item Solid verified against nine published codes; coupled problems by convergence.
+\item Three valve-free problems mirroring AR25 Steps 0A, 0B and 1.
+\item A total-pressure lid condition that lets blood enter and leave stably.
+\item Solid verified against nine codes; coupled problems by convergence.
 \item Coupling sequence, residuals, tolerances and stabilisation stated explicitly.
 \item Settings manifest, open cases and a reporting checklist for ventricular FSI.
 \end{highlights}

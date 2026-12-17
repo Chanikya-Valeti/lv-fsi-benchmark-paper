@@ -1,58 +1,119 @@
 \section{Results}\label{sec:results}
-\DATA{No numerical results exist yet for the coupled problems. This section
-is the planned structure; every table is empty by design and must be
-removed from any version circulated as a completed manuscript. The
-preliminary discrepancies and mesh studies reported in the description of
-PR~\#571 are historical evidence and are not quoted here unless their logs
-and commits are supplied.}
+\DATA{Only the baseline mesh L2 at $\dt=\SI{1}{ms}$ exists so far. The
+numbers below are preliminary single-mesh values without uncertainty; they
+are replaced by the converged values and GCIs of
+\cref{sec:ver:mesh,sec:ver:time} before submission. Figures to be
+generated from the released histories.}
 
-\subsection{Problem S: solid cross-code comparison}
-\RES{Component histories at $\vect p_0$, $\vect p_1$ for Steps 0A, 0B, 1
-against the nine AR25 solutions (as their Figs.~8--10); $\RED$ per mesh
-level; the AR25 ensemble spread for context.}
+\subsection{Problem S: no-blood cross-code comparison}
+On L2 with the displacement formulation and high-order residual, the
+plateau (mean over 0.30--\SI{0.45}{s}) of $u_x(\vect p_0)$ is
+\SI{-29.99}{mm} in Step~0A against a participant median of
+\SI{-29.20}{mm} (range $-29.49$ to $-28.42$), and \SI{-35.31}{mm} in Step~1
+against \SI{-34.54}{mm} ($-35.05$ to $-33.36$), within 3\,\% of the median in
+both. In Step~0B the long-axis motion is \SI{6}{mm} deeper than every
+participant on the plateau ($u_x(\vect p_0)$ \SI{-26.26}{mm} against a
+median of \SI{-19.75}{mm}), while the transverse components agree within
+\SI{1}{mm}; at peak pressure (\SI{0.48}{s}) it lies inside the participants'
+range. The passive Step~0B is known to be sensitive to the solid
+stabilisation, and the AR25 solutions show no convergence trend for it.
+\RES{Component histories at $\vect p_0$, $\vect p_1$ against the nine AR25
+solutions (as their Figs.~8--10) and $\RED$ on L1--L3.}
 
-\subsection{Implementation checks}
-\RES{Constitutive point tests; fibre orthonormality; ODE reproduction of
-the forcing tables; GCL test; interface transfer conservation; simpler
-coupled test.}
+\subsection{Coupled problems on the baseline mesh}\label{sec:results:prelim}
+All three coupled problems run the full second on L2 with every coupling
+step converged (\cref{tab:prelim}).
 
-\subsection{Problem F: pressure-driven passive deformation}
-\RES{F-p: displacements compared with the AR25 Step~0B solid-only solution
-(a loading-model comparison); $V(t)$, $Q_{\mathrm{in}}(t)$ including any
-reversal, net and gross volumes, $R_V$; $\Delta p_{\mathrm{IVPD}}(t)$,
-$E_k(t)$, $\Phi_{\mathrm f}(t)$; vortex formation in $z=0$; coupling
-iterations. F-Q: cavity pressure required by the imposed volume; coupling
-iterations compared with F-p.}
+\begin{table}[t]
+\centering
+\caption{Preliminary results on L2, $\dt=\SI{1}{ms}$. Volumes from the fluid
+mesh; flows through the lid, positive out of the cavity in this table;
+probe differences against the no-blood AR25 step on the same mesh.
+\DATA{Preliminary: single mesh, no uncertainty.}}
+\label{tab:prelim}
+\scriptsize
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccc}
+\toprule
+ & FSI-0A & FSI-0B & FSI-1 \\
+\midrule
+$V$ at rest [mL] & 167.91 & 167.91 & 167.91 \\
+Extreme $V$ [mL] (time [s]) & min 78.94 (0.480) & max 256.90 (0.252) & min 85.55 (0.481) \\
+Ejected volume [mL] / EF & 89.0 / 53.0\,\% & -- & 84.3 / 49.6\,\% (from 169.90 at 0.165\,s) \\
+Plateau $V$, 0.30--0.45\,s [mL] & -- & 206.2--206.4 & -- \\
+Peak outflow [mL/s] (time [s]) & 1855 (0.200) & 2810 (0.263) & 1166 (0.200) \\
+Peak inflow [mL/s] (time [s]) & 689 (0.565) & 2840 (0.245) & 678 (0.559) \\
+$V$ at 1\,s [mL] & 167.7 & 167.89 & 168.01 \\
+Max $|\Delta\vect u|$ vs.\ no blood at $\vect p_0$, $\vect p_1$ [mm] & 0.01 (plateau) & 5.98, 5.42 (0.24\,s) & 0.93, 0.95 \\
+Lid relation mismatch, inflow faces & $\le0.1$\,\% & $\le0.1$\,\% & $\le0.14$\,\% \\
+Coupling iterations, mean / max & 2.37 / 8 & 2.70 / 9 & 2.56 / 9 \\
+Max Courant number (time [s]) & 4.23 (0.201) & 5.65 (0.2--0.3) & 2.50 (0.204) \\
+Wall-clock, 16 cores [h] & 4.4 & 9.0$^{a}$ & 9.6$^{a}$ \\
+\bottomrule
+\end{tabular}}
+\par\smallskip\footnotesize $^{a}$ Includes slow periods caused by MPI ranks sharing a core (fixed by pinning each rank to its own core); about 12 and 7--9\,s per step otherwise.
+\end{table}
 
-\subsection{Problem C: activation-driven contraction}
-\RES{C-p: displacements compared with the AR25 Step~0A solid-only
-solution; net ejected and gross outward volume, outflow rate and reversal
-during relaxation; wall thickening, apex displacement and twist;
-$\Delta p_{\mathrm{IVPD}}(t)$, $E_k(t)$; velocity field at peak outflow.}
+\paragraph{FSI-0A} The cavity ejects 89.0\,mL through the lid (peak
+\SI{1.86}{L/s} at \SI{0.20}{s}) and refills during relaxation back to its
+starting volume. On the contracted plateau the wall probes equal the
+no-blood Step~0A to \SI{0.01}{mm}: with $p_0=0$ the wall carries almost no
+pressure, and the fluid adds only dynamic pressure differences.
+
+\paragraph{FSI-0B} The steep rise of $p(t)$ drives an inflow of up to
+\SI{2.84}{L/s} (mean inflow speed about \SI{1.7}{m/s}); the volume
+overshoots to 256.9\,mL at \SI{0.252}{s} and settles on a plateau of
+206\,mL. The no-blood Step~0B, whose cavity volume was computed from the
+deformed endocardium, overshoots too (259.4\,mL at \SI{0.240}{s}), so the
+overshoot is the passive wall's own response; the blood delays it by
+\SI{12}{ms} and lowers it by 2.5\,mL. The wall probes differ from the
+no-blood answer by up to \SI{6}{mm} in this fast phase, when blood must
+be accelerated through the lid before the wall can move, and by less than
+\SI{0.5}{mm} on the plateau.
+
+\paragraph{FSI-1} Before activation the small lid pressure inflates the
+cavity to 169.9\,mL; the muscle then contracts against the rising pressure
+and ejects 84.3\,mL (ejection fraction 49.6\,\%), 4.7\,mL less than FSI-0A,
+with a lower peak outflow (\SI{1.17}{L/s}). Both reach end-systole at the
+same time, set by $\tau(t)$. The wall probes follow the no-blood Step~1 to
+within \SI{0.95}{mm} over the whole cycle (mean \SI{0.2}{mm}); the largest
+differences are an early-ejection lag and a lag during late refilling.
+
+These results support the expectation of \cref{sec:steps}: with the lid
+pressure prescribed, the coupled wall follows the no-blood wall except in
+the fast phases, and the information the coupled problems add is in those
+phases and in the flow.
+\RES{Figures: $V(t)$ and $Q(t)$ for the three problems; probe histories
+against the no-blood steps; pressure--volume loop of FSI-1; velocity in
+the long-axis plane and vortical structures at selected times;
+$\Delta p_{\mathrm{IVPD}}(t)$, $E_k(t)$; coupling iterations and Courant
+number per step.}
 
 \subsection{Spatial and temporal convergence}
 \begin{table}[h]
 \centering
-\caption{Grid-convergence study (levels 1--3 = M4, M3, M2). Only
+\caption{Grid-convergence study (levels 1--3 = L3, L2, L1). Only
 monotonically convergent triplets carry a GCI. \DATA{fill}}
 \label{tab:gci}
 \scriptsize
 \resizebox{\linewidth}{!}{%
 \begin{tabular}{llccccccc}
 \toprule
-Problem & QoI & $\phi_3$ (M2) & $\phi_2$ (M3) & $\phi_1$ (M4) & class & $p_{\mathrm{obs}}$ & $\phi_{\mathrm{ext}}$ & GCI$_{21}$ [\%] \\
+Problem & QoI & $\phi_3$ (L1) & $\phi_2$ (L2) & $\phi_1$ (L3) & class & $p_{\mathrm{obs}}$ & $\phi_{\mathrm{ext}}$ & GCI$_{21}$ [\%] \\
 \midrule
-F-p & $V$ at peak $p$ [mL] & & & & & & & \\
-    & peak $\Delta p_{\mathrm{IVPD}}$ [Pa] (time [s]) & & & & & & & \\
-    & peak $E_k$ [mJ] (time [s]) & & & & & & & \\
-    & $u_x(\vect p_0)$ at \SI{0.45}{s} [mm] & & & & & & & \\
-    & $\max|R_V|/V_0$ & & & & & & & \\
+FSI-0A & end-systolic $V$ [mL] & & 78.94 & & & & & \\
+       & peak outflow [mL/s] (time [s]) & & 1855 (0.200) & & & & & \\
+       & $u_x(\vect p_0)$ at \SI{0.48}{s} [mm] & & & & & & & \\
 \midrule
-C-p & net ejected volume [mL] & & & & & & & \\
-    & gross outward volume [mL] & & & & & & & \\
-    & peak outflow [mL/s] (time [s]) & & & & & & & \\
-    & peak $E_k$ [mJ] (time [s]) & & & & & & & \\
-    & $u_x(\vect p_0)$ at \SI{0.45}{s} [mm] & & & & & & & \\
+FSI-0B & peak $V$ [mL] (time [s]) & & 256.90 (0.252) & & & & & \\
+       & plateau $V$ [mL] & & 206.3 & & & & & \\
+       & $u_x(\vect p_0)$, plateau [mm] & & $-26.72$ & & & & & \\
+\midrule
+FSI-1  & end-systolic $V$ [mL] & & 85.55 & & & & & \\
+       & peak outflow [mL/s] (time [s]) & & 1166 (0.200) & & & & & \\
+       & $u_x(\vect p_0)$ at \SI{0.48}{s} [mm] & & $-36.41$ & & & & & \\
+\midrule
+all    & peak $E_k$, peak $\Delta p_{\mathrm{IVPD}}$, $\max|R_V|/V_0$ & & & & & & & \\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -62,28 +123,24 @@ time-step study with observed temporal order.}
 \subsection{Sensitivity to numerical settings}
 \begin{table}[h]
 \centering
-\caption{Robustness map, mesh M2. \checkmark: completed, every step
+\caption{Robustness map, mesh L2. \checkmark: completed, every step
 converged, conservation and mesh-quality checks passed; $\times$: failed
 (time and mode of failure). Deviation is $e_{L^2}$ of $u_x(\vect p_0)$
 against the converged reference. \DATA{fill}}
 \label{tab:robust}
 \scriptsize
 \resizebox{\linewidth}{!}{%
-\begin{tabular}{lllcccc}
+\begin{tabular}{lllccccc}
 \toprule
-Category & Setting & Values & F-p & C-p & deviation & iter./step \\
+Category & Setting & Values & FSI-0A & FSI-0B & FSI-1 & deviation & iter./step \\
 \midrule
-Solid & incompressibility & mixed / displacement & & & & \\
-      & momentum stab.\ $c_{\uu}$ & 1 / 10 / 100 / 1000 & & & & \\
-      & pressure stab.\ $c_p$ & 0.1 / 1 / 10 & & & & \\
-Fluid & time scheme & Euler / backward & & & & \\
-      & convection & upwind / linearUpwind / linear & & & & \\
-      & mesh motion & \TODO{} & & & & \\
-Coupling & interface & D--N / Robin-type & & & & \\
-      & residual floors & $\times0.1$ / $\times1$ / $\times10$ & & & & \\
-      & acceleration & $\omega$=0.3 / 0.5 / 1 / Aitken / IQN-ILS & & & & \\
-      & $\epsilon_{\mathrm{FSI}}$ & $10^{-3}$ \dots\ $10^{-6}$ & & & & \\
-Interactions & stab.\ $\times$ mesh; accel.\ $\times$ $\dt$; floor $\times$ tol. & & & & & \\
+Lid & $\beta$; $u_n$ & 0.5 / 1; absolute / lid-relative & & & & & \\
+Solid & residual & high order $p=1$ / standard & & & & & \\
+Fluid & time scheme & Euler / backward & & & & & \\
+      & convection & upwind / linearUpwind & & & & & \\
+      & mesh motion & diffusivity & & & & & \\
+Coupling & acceleration & IQN-ILS reuse 0 / 3; Aitken & & & & & \\
+      & $\epsilon_{\mathrm{FSI}}$; measure & $10^{-4}$ \dots\ $10^{-6}$; min / both & & & & & \\
 \bottomrule
 \end{tabular}}
 \end{table}

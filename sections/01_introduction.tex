@@ -63,15 +63,19 @@ for a solution to be reproducible.
 % Para 5 -- contribution
 Building on our solids4foam implementation of the \citet{Arostica2025}
 benchmark \citep{s4fPR571}, this paper defines a reproducible extension to
-FSI in an idealised LV. Rather than a cardiac cycle, it poses two
-valve-free problems --- pressure-driven passive deformation and
-activation-driven contraction --- each the counterpart of a solid-only AR25
-case. The contributions are:
+FSI in an idealised LV. The cavity is closed by a lid that is its only open
+boundary, and three valve-free problems --- active contraction, passive
+loading, and contraction against pressure --- are posed as the coupled
+counterparts of AR25 Steps~0A, 0B and~1. The contributions are:
 \begin{enumerate}
-\item a fully specified coupled problem --- geometry and port dimensions,
-  fibres, solid and fluid models with all equations and parameters written
-  out, interface and boundary conditions, initial conditions and forcing
-  tables --- that requires no valve model (\cref{sec:problem});
+\item a fully specified coupled problem --- geometry, fibres, solid and
+  fluid models with all equations and parameters written out, interface
+  and boundary conditions, initial conditions and forcing tables --- that
+  requires no valve model (\cref{sec:problem});
+\item a total-pressure lid condition, applied implicitly in the pressure
+  equation, under which blood can enter and leave the cavity through the
+  same open boundary without the inflow instability of a static-pressure
+  boundary (\cref{sec:bcs,sec:methods:lid});
 \item an executable reference configuration, with the solid part inherited
   from the verified implementation and the fluid discretisation, mesh
   motion, interface transfer, coupling sequence, residual definitions,
