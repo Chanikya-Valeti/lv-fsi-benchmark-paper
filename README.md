@@ -1,7 +1,7 @@
 # LV FSI benchmark paper
 
 Manuscript draft: *An open fluid–structure interaction benchmark for an idealised left
-ventricle: passive filling and active contraction without valves* (Valeti & Cardiff, UCD).
+ventricle: passive filling and active contraction without valves* (Valeti, Mullen-Hales & Cardiff, UCD).
 
 An extension of Benchmark 1 of Aróstica et al. (2025), *CMAME* 435:117485, to FSI, using
 solids4foam.
